@@ -1207,7 +1207,37 @@ type: application
 #
 # No migration. 0.8.37 and 0.8.38 install the same objects, so rolling back
 # only removes the notices.
-version: 0.8.38
+# 0.8.39 moves kubexa-apiserver to 0.4.82 and kubexa-agentserver to 0.2.62
+# (both on image 0.5.73) and kubexa-app to 0.1.74 (image 0.2.71). It changes no
+# template.
+#
+# It carries the cluster object explorer: a screen that shows one Kubernetes
+# object together with the objects related to it. The backend half is one new
+# read, GET /me/clusters/{tenant}/{cluster}/live/graph/{namespace}/{name},
+# served by the new internal/livegraph; the app half is the screen that renders
+# it, behind its own menu entry. The existing resources screen is unchanged.
+#
+# Migration 0135 runs at boot and seeds the `explorer` root menu row, gated on
+# the permission that already exists, cluster:resource_live_read. There is no
+# new permission and no `modules` row, so no role needs a new grant.
+#
+# NO AGENT CHANGE and no agent version floor. The graph is built from the
+# live-resource query path the agent already serves, so an agent that answers
+# the resources screen today answers the explorer; nobody has to upgrade an
+# agent for this release.
+#
+# apiserver and agentserver move together so one binary does not run as two
+# builds in the namespace, although nothing in the agentserver changed. The
+# three tool image tags (preflight, support bundle, selftest) move with the
+# apiserver pin in this same commit, because tests/render.sh compares each
+# against the apiserver subchart's appVersion.
+#
+# Rolling back to 0.8.38 is NOT clean. 0135 seeds a menu row and a Helm
+# rollback does not run migrations down, so the `explorer` row stays in the
+# database with neither half of the feature behind it: it stays visible in the
+# menu, and the screen's reads fail. Removing the row means rolling migration
+# 0135 back by hand.
+version: 0.8.39
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -1924,7 +1954,7 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.81"
+    version: "0.4.82"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2236,7 +2266,7 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.61"
+    version: "0.2.62"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -2981,6 +3011,6 @@ dependencies:
     # browser, so /iam said "26-9-2026" where /members said "9/26/2026" for the
     # same account in the same session. Also template-free; it pairs with any
     # apiserver.
-    version: "0.1.73"
+    version: "0.1.74"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
