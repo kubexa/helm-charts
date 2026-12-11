@@ -1237,7 +1237,54 @@ type: application
 # database with neither half of the feature behind it: it stays visible in the
 # menu, and the screen's reads fail. Removing the row means rolling migration
 # 0135 back by hand.
-version: 0.8.39
+# 0.8.40 moves kubexa-apiserver to 0.4.83 and kubexa-agentserver to 0.2.63
+# (both on image 0.5.74) and kubexa-app to 0.1.75 (image 0.2.72). It moves the
+# preflight, selftest and support-bundle image tags to 0.5.74 with them: those
+# three are pinned in this chart's own values, not inherited from the apiserver
+# subchart, so a bump that forgets them has the installer's checks run a
+# different release's binary from the one they are checking. It changes no
+# template.
+#
+# It is the usability pass the owner's review of the live object map asked for.
+# The screen was shipped in 0.8.39 and four things were wrong with it.
+#
+# A Pod's page showed no Services, no Endpoints and no Ingresses, and the
+# section still reported state `ok`. It was structurally empty: nothing had ever
+# looked. The backend now resolves the Services that select a Pod or workload in
+# reverse and brings their EndpointSlices and Ingresses in two namespace-wide
+# reads however many Services matched, so the 24-read budget holds; and every
+# section carries `reverse_checked` on the wire, with no `omitempty`, so the app
+# can tell "we looked and found nothing" from "we never looked". An undecodable
+# Service, subject or listing now leaves its family off `ok` instead of reading
+# as a quiet non-match.
+#
+# From inside a cluster there was no way back to the screen. It has a cluster
+# tab now, and the tab bar says which screen you are on -- with the default
+# `activeOptions` a tab matched only the landing URL, so no tab was ever active
+# on an object page, and the Resources tab had the same latent defect.
+#
+# The tabs said "Explore" and the menu said "Explorer". It is Object Map /
+# Nesne Haritasi in all seven locales now, down to the resources-list row
+# action that opens it.
+#
+# A Secret row showed nothing when clicked. It says why it is empty, and the
+# verified-read switch sits with the Secrets it governs. The default is still
+# false and a Secret's body is still never read into the graph or rendered.
+#
+# The YAML is also a tree rather than text, as the owner asked: folded to depth
+# 3, coloured, managedFields collapsed at every depth, every fold control named.
+#
+# THE TWO HALVES MUST MOVE TOGETHER. The app requires `reverse_checked`, which
+# image 0.5.73 and earlier do not send; and the app's breadcrumb climbs only
+# what the opened object descends to, which is what keeps the backend's NEW
+# reverse access edges from reading as an ownership path -- on 0.1.74 against
+# image 0.5.74 a Deployment's first line reads "Service web / Deployment api", a
+# containment nobody measured.
+#
+# No migration: 0135 already seeded the menu row in 0.8.39, and the screen's
+# rename is a locale change, not a database one. Rolling back to 0.8.39 restores
+# both halves together and loses only the fixes.
+version: 0.8.40
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -1954,7 +2001,7 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.82"
+    version: "0.4.83"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2266,7 +2313,7 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.62"
+    version: "0.2.63"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3011,6 +3058,6 @@ dependencies:
     # browser, so /iam said "26-9-2026" where /members said "9/26/2026" for the
     # same account in the same session. Also template-free; it pairs with any
     # apiserver.
-    version: "0.1.74"
+    version: "0.1.75"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
