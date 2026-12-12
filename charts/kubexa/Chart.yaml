@@ -1284,7 +1284,37 @@ type: application
 # No migration: 0135 already seeded the menu row in 0.8.39, and the screen's
 # rename is a locale change, not a database one. Rolling back to 0.8.39 restores
 # both halves together and loses only the fixes.
-version: 0.8.40
+#
+# 0.8.41 carries the object map's third pass, and both halves move together
+# again: apiserver 0.4.84 / agentserver 0.2.64 on image 0.5.75, app 0.1.76 on
+# image 0.2.73.
+#
+# The backend half: a relation now says HOW the subject uses the neighbour --
+# mount path and readOnly, the keys an envFrom pulls in, a subPath, the hosts an
+# Ingress's TLS Secret certifies -- all read from the subject's own payload, so
+# a mounted Secret is informative with NO Secret read and the verified-read
+# switch stays default-false. With it: one pod-template decoder shared by the
+# ref walker and the fact extractor (a Deployment used to name nothing its pods
+# name), an HPA edge to the workload it scales, and an Ingress and its TLS
+# Secret reaching each other in both directions.
+#
+# The app half: the map is ONE screen -- facet rail, relation sections, and the
+# opened object that never leaves it. The separate landing page and the tree
+# picker are gone; old `?sel=` links still open. A row answers before it is
+# clicked and expands in place.
+#
+# THE TWO HALVES MUST MOVE TOGETHER, but failure is soft this time: `facts` is
+# omitempty, so app 0.2.73 against image 0.5.74 renders every row with kind,
+# name and state and simply shows no fact lines. Nothing claims an absence it
+# did not measure.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.75 in this same
+# commit -- they do NOT inherit the apiserver subchart's appVersion, and
+# tests/render.sh only catches them DIVERGING, never both lagging.
+#
+# No migration: 0135 seeded the menu row back in 0.8.39. Rolling back to 0.8.40
+# restores both halves together and loses only this pass.
+version: 0.8.41
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2001,7 +2031,7 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.83"
+    version: "0.4.84"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2313,7 +2343,7 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.63"
+    version: "0.2.64"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3058,6 +3088,6 @@ dependencies:
     # browser, so /iam said "26-9-2026" where /members said "9/26/2026" for the
     # same account in the same session. Also template-free; it pairs with any
     # apiserver.
-    version: "0.1.75"
+    version: "0.1.76"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
