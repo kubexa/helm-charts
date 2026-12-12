@@ -1314,7 +1314,30 @@ type: application
 #
 # No migration: 0135 seeded the menu row back in 0.8.39. Rolling back to 0.8.40
 # restores both halves together and loses only this pass.
-version: 0.8.41
+#
+# 0.8.42 is a one-defect release: apiserver 0.4.85 / agentserver 0.2.65 on
+# image 0.5.76. The app chart is unchanged at 0.1.76.
+#
+# Up to and including image 0.5.75 every LISTING in the object map failed to
+# decode against a real cluster. The agent's full-view list payload is a bare
+# JSON array of objects; livegraph read a Kubernetes List envelope instead.
+# Measured on apexcrawl before this release: a Deployment subject reported
+# ownership, access and placement as `degraded` with zero rows -- no
+# ReplicaSets, no Pods, no Services, no HPA -- while storage and config, fed by
+# single gets from the subject's own payload, were correct. So the usage facts
+# 0.8.41 shipped worked, and the screen's central promise did not.
+#
+# The honesty invariant held: an unreadable section said `degraded` and named a
+# reason rather than reporting `ok` with nothing in it. Operators upgrading
+# from 0.8.41 were therefore never told something false -- they were told
+# "could not read this" where the answer should have been a list.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.76 in this same
+# commit; they do not inherit the apiserver subchart's appVersion.
+#
+# No migration, no API change. Rolling back to 0.8.41 restores the empty
+# listings.
+version: 0.8.42
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2031,7 +2054,7 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.84"
+    version: "0.4.85"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2343,7 +2366,7 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.64"
+    version: "0.2.65"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
