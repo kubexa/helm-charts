@@ -1337,7 +1337,19 @@ type: application
 #
 # No migration, no API change. Rolling back to 0.8.41 restores the empty
 # listings.
-version: 0.8.42
+# 0.8.43 moves the app subchart to 0.1.77 (image 0.2.74) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# It adds three readings of the answer the object map already fetches -- the
+# request path as one line in the access group, a path-keyed mount map in the
+# configuration group, and one line above the subject's name. 0.8.42 made the
+# listings decode at all; this release spends itself on not having to assemble
+# the request chain in your head once they do.
+#
+# Readiness has three outcomes, not two: a Pod whose Service no EndpointSlice
+# was read for says nothing, rather than carrying a cross that would read as
+# broken. Rolling back to 0.8.42 restores the tree without the three readings.
+version: 0.8.43
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3111,6 +3123,24 @@ dependencies:
     # browser, so /iam said "26-9-2026" where /members said "9/26/2026" for the
     # same account in the same session. Also template-free; it pairs with any
     # apiserver.
-    version: "0.1.76"
+    # 0.1.77 (image 0.2.74) adds three readings of the same object-map answer,
+    # all of them computed from the live-graph response the screen already
+    # requests. The access group opens with the request path on one line --
+    # host and path, the Ingress, the Service and its port, then the Pod
+    # address and whether an EndpointSlice lists that address as ready. The
+    # configuration group gains a mount map keyed by path, which answers "what
+    # is mounted at /etc/config" rather than "where does this ConfigMap go".
+    # The subject carries one line above its name saying where it is reached
+    # and how much is attached to it.
+    #
+    # The chain is walked along the answer's own edges, never by matching
+    # names, and that is load-bearing rather than tidy: a real Ingress on this
+    # deployment carries two rules on one host, and the second names a frontend
+    # Service. Matching by name would print the frontend's address on the
+    # backend Pod's page.
+    #
+    # Template-free and contract-free: it pairs with any apiserver at or above
+    # the floor this chart already carries (image 0.5.75, for the usage facts).
+    version: "0.1.77"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
