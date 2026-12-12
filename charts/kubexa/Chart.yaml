@@ -1349,7 +1349,16 @@ type: application
 # Readiness has three outcomes, not two: a Pod whose Service no EndpointSlice
 # was read for says nothing, rather than carrying a cross that would read as
 # broken. Rolling back to 0.8.42 restores the tree without the three readings.
-version: 0.8.43
+# 0.8.44 moves the app subchart to 0.1.78 (image 0.2.75) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# It is one CSS fix. With nothing open, the object map listed the objects to
+# pick from on the far right of an empty screen, because one order rule was
+# missing from the shipped stylesheet -- not from the source, from the BUILD:
+# a class written hard against a template interpolation is invisible to
+# Tailwind's extractor, and nothing in a typecheck, a linter or a jsdom test
+# can see that. Rolling back to 0.8.43 puts the list back on the right.
+version: 0.8.44
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3141,6 +3150,15 @@ dependencies:
     #
     # Template-free and contract-free: it pairs with any apiserver at or above
     # the floor this chart already carries (image 0.5.75, for the usage facts).
-    version: "0.1.77"
+    # 0.1.78 (image 0.2.75) is the first build whose object map puts the
+    # objects to pick from on the LEFT when nothing is open. Until it, they sat
+    # on the far right of an otherwise empty screen: the second column's
+    # `md:order-2` was never emitted, because Tailwind builds its stylesheet
+    # from the class names it can find in the source and does not treat `$` as
+    # a boundary, so a class written hard against a template interpolation is
+    # invisible to it. The column fell back to `order: 0` and beat the rail.
+    # Read out of the running pod on 0.2.73 and measured on the real page at
+    # 1280: rail at x=1000 without that rule, x=24 with it. Frontend-only.
+    version: "0.1.78"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
