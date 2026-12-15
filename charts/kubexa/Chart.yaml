@@ -1358,7 +1358,17 @@ type: application
 # a class written hard against a template interpolation is invisible to
 # Tailwind's extractor, and nothing in a typecheck, a linter or a jsdom test
 # can see that. Rolling back to 0.8.43 puts the list back on the right.
-version: 0.8.44
+# 0.8.45 moves the app subchart to 0.1.79 (image 0.2.76) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# In the object map, a related object is drawn as its own card instead of a
+# line of text -- kind in a chip above the name, the name with the card's
+# width, and an opened row's detail inside the same box -- so a reader can see
+# where one object ends and the next begins without clicking. A family heading
+# carries a count only when that family's read finished clean and returned
+# rows; under any other state the rows on screen are not the whole answer.
+# Rolling back to 0.8.44 returns the single-line rows and removes the counts.
+version: 0.8.45
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3159,6 +3169,18 @@ dependencies:
     # invisible to it. The column fell back to `order: 0` and beat the rail.
     # Read out of the running pod on 0.2.73 and measured on the real page at
     # 1280: rail at x=1000 without that rule, x=24 with it. Frontend-only.
-    version: "0.1.78"
+    # 0.1.79 (image 0.2.76) draws each related object in the object map as its
+    # own card rather than a line of text: the kind in a chip above the name,
+    # the name with the card's full width, and an opened row's detail under a
+    # divider inside the same box. A family heading carries a count only when
+    # that family's read finished clean and returned rows -- under any other
+    # section state the rows on screen are not the whole answer, and a number
+    # beside the title is read as if they were; this mirrors the API, where a
+    # scope_limited section carries no count because the number of withheld
+    # rows is itself a disclosure. Row order is unchanged and remains the
+    # server's: in the ownership family that order is the owner chain.
+    # Measured in a real engine at 390px -- every explorer fixture fits, a
+    # 63-character name included. Frontend-only.
+    version: "0.1.79"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
