@@ -1368,7 +1368,19 @@ type: application
 # carries a count only when that family's read finished clean and returned
 # rows; under any other state the rows on screen are not the whole answer.
 # Rolling back to 0.8.44 returns the single-line rows and removes the counts.
-version: 0.8.45
+# 0.8.46 moves the app subchart to 0.1.80 (image 0.2.77) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# The object map gains a second view behind a Liste/Şema toggle on the same
+# screen: the object's live neighbourhood as a link chart of five kind-bands,
+# with the connections facing outside the cluster in a band of their own. An
+# empty band may claim the cluster holds none of these only where something
+# was measured -- otherwise it says nobody looked, or names the condition that
+# cut the listing off -- because "there is no Ingress" and "nobody asked about
+# Ingresses" send an operator to opposite places. The outward chain is traced
+# on demand, never automatically. Rolling back to 0.8.45 removes the toggle and
+# leaves the list view, which is unchanged either way.
+version: 0.8.46
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3181,6 +3193,20 @@ dependencies:
     # server's: in the ownership family that order is the owner chain.
     # Measured in a real engine at 390px -- every explorer fixture fits, a
     # 63-character name included. Frontend-only.
-    version: "0.1.79"
+    # 0.1.80 (image 0.2.77) gives the object map a second view: a Liste/Şema
+    # toggle on the same screen draws the object's neighbourhood as a link
+    # chart -- five kind-bands, the outside-facing connections in a band of
+    # their own. The rule it is built on is what an EMPTY band may say: it
+    # claims the cluster holds none of these only where the response's
+    # reverse_checked marks the reverse direction as measured, and otherwise
+    # says nobody looked or names the condition that cut the listing off. Two
+    # readings to expect: the outside band says "not traced yet" until the
+    # trace is pressed (each press reads at most three services), and the
+    # workload band cannot reach "none" at all, because the API sets
+    # reverse_checked for access, config, placement and storage but not for
+    # ownership -- the safe direction, since it cannot call an owned Pod
+    # unowned. Measured in a real engine at 390px in two languages, ancestors
+    # included. Frontend-only: reverse_checked is already on the wire.
+    version: "0.1.80"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
