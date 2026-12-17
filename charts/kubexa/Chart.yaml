@@ -1407,7 +1407,25 @@ type: application
 # reverse_checked for access, config, placement and storage but not ownership.
 # Rolling back to 0.8.46 returns the bands; the list view is unchanged either
 # way.
-version: 0.8.47
+# 0.8.48 moves the app subchart to 0.1.82 (image 0.2.79) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# The Şema chart gains the controls it shipped without. It can be zoomed without
+# a wheel -- zoom out, zoom in and actual size beside Fit, with a readout -- and
+# with two fingers on a touch device, which matters because the surface disables
+# the browser's own pinch: before this a tablet could not zoom the chart at all.
+# A card also offers the YAML of the object it belongs to, in a dialog named for
+# that object, and only where there is something to read: the graph carries a
+# payload for the root and the anchor alone, and a Secret's bytes are never
+# printed.
+#
+# It also carries one fix the first real-engine measurement of the card's
+# placement found: on a surface smaller than the card, the card hung past the
+# right and bottom edges, because the rule shrank the number it placed with and
+# never the card. It is capped to its surface now. Rolling back to 0.8.47 takes
+# all four away and leaves the chart as it was; the absence rule, the lanes and
+# the direction colours are unchanged either way.
+version: 0.8.48
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3246,6 +3264,12 @@ dependencies:
     # prefers-reduced-motion stops the motion and leaves colour to carry
     # direction. The absence rule and both live caveats are carried over
     # unchanged from 0.1.80. Frontend-only: the API contract is identical.
-    version: "0.1.81"
+    # 0.1.82 (image 0.2.79) gives that chart the controls it was missing: zoom
+    # buttons with a readout, a two-finger pinch for touch devices that could
+    # not zoom it by any means, and a card that opens the YAML of the object it
+    # belongs to where that object's bytes are present and printable. The card
+    # is also capped to the surface it sits in, which the first measurement of
+    # its placement in a real engine showed it was not.
+    version: "0.1.82"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
