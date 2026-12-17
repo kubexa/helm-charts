@@ -1380,7 +1380,34 @@ type: application
 # Ingresses" send an operator to opposite places. The outward chain is traced
 # on demand, never automatically. Rolling back to 0.8.45 removes the toggle and
 # leaves the list view, which is unchanged either way.
-version: 0.8.46
+# 0.8.47 moves the app subchart to 0.1.81 (image 0.2.78) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# The Şema view stops being five stacked bands and becomes a real node-link
+# chart. The bands of 0.8.46 showed that a Pod and a Service were both present
+# and never that one selects the other -- no line was drawn between any two
+# objects at any width. The view now draws an icon per kind in five lanes from
+# outside the cluster inwards, with elbowed edges, pan and zoom, a node that
+# can be dragged out of its lane, one popover per press, and a double-click
+# that expands an object's own neighbours onto the surface. A phone still gets
+# a chain, with the relation written on the connector between two rows.
+#
+# Edges carry two codes that do not collide: family (ownership, access,
+# storage, config, placement) as a dash pattern, direction as colour. Select a
+# node and what arrives at it is coloured apart from what leaves it, each with
+# its own arrowhead, and a highlight travels along every traced line. With
+# prefers-reduced-motion the motion stops and colour alone carries direction.
+#
+# The absence rule of 0.8.46 is unchanged and still the point of the view: an
+# empty lane claims the cluster holds none of these only where reverse_checked
+# marks the reverse direction as measured, and otherwise says nobody looked or
+# names the condition that refused it. Both live caveats also stand -- the
+# outward chain is traced on demand and reads at most three services per press,
+# and the workload lane cannot reach "none" because the API sets
+# reverse_checked for access, config, placement and storage but not ownership.
+# Rolling back to 0.8.46 returns the bands; the list view is unchanged either
+# way.
+version: 0.8.47
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3207,6 +3234,18 @@ dependencies:
     # ownership -- the safe direction, since it cannot call an owned Pod
     # unowned. Measured in a real engine at 390px in two languages, ancestors
     # included. Frontend-only: reverse_checked is already on the wire.
-    version: "0.1.80"
+    # 0.1.81 (image 0.2.78) makes that second view a real node-link chart. The
+    # bands drew no line between any two objects, so the one question the view
+    # exists for -- what reaches this Pod, and from where -- could not be read
+    # off it. Now: an icon per kind, five lanes from outside the cluster
+    # inwards, elbowed edges, pan and zoom, a draggable node, one popover per
+    # press, and a double-click that expands an object's neighbours onto the
+    # surface. Edge family is a dash pattern and direction is colour, so
+    # selecting a node separates what arrives at it from what leaves it, each
+    # with its own arrowhead and a highlight that travels along the line;
+    # prefers-reduced-motion stops the motion and leaves colour to carry
+    # direction. The absence rule and both live caveats are carried over
+    # unchanged from 0.1.80. Frontend-only: the API contract is identical.
+    version: "0.1.81"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
