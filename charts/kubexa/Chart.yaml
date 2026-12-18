@@ -1425,7 +1425,19 @@ type: application
 # never the card. It is capped to its surface now. Rolling back to 0.8.47 takes
 # all four away and leaves the chart as it was; the absence rule, the lanes and
 # the direction colours are unchanged either way.
-version: 0.8.48
+# 0.8.49 moves the app subchart to 0.1.83 (image 0.2.80) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# Two things the live Şema view asked for. Closing the card beside an object no
+# longer stops the trace: the card and the highlight were one piece of state, so
+# putting the card away to see the objects behind it also took the arrowheads
+# and the travelling highlight with it. The card can also be dragged off what it
+# covers, and the surface keeps it inside itself. Second, the rail of objects
+# scrolls in its own column: in this view the Secrets switch falls to the page
+# foot, and with a screenful of objects the switch and its three sentences were
+# printed over the object names. Rolling back to 0.8.48 returns both; the chart,
+# its lanes, its absence rule and its controls are unchanged either way.
+version: 0.8.49
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3270,6 +3282,12 @@ dependencies:
     # belongs to where that object's bytes are present and printable. The card
     # is also capped to the surface it sits in, which the first measurement of
     # its placement in a real engine showed it was not.
-    version: "0.1.82"
+    # 0.1.83 (image 0.2.80) answers two readings of the live chart: the card no
+    # longer takes the trace with it when it closes -- selection and card are
+    # two pieces of state now -- and it has a grip to drag it off the objects it
+    # covers. The rail beside the chart scrolls in its own column instead of
+    # printing over the Secrets switch at the page foot, measured at 1280x900
+    # as 97px of object names over the switch before the fix and none after.
+    version: "0.1.83"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
