@@ -1437,7 +1437,19 @@ type: application
 # foot, and with a screenful of objects the switch and its three sentences were
 # printed over the object names. Rolling back to 0.8.48 returns both; the chart,
 # its lanes, its absence rule and its controls are unchanged either way.
-version: 0.8.49
+# 0.8.50 moves the app subchart to 0.1.84 (image 0.2.81) and changes nothing
+# else: no template, no other image tag, no migration.
+#
+# The Şema chart's trace now follows a request all the way to the object that
+# serves it. Pressing an address lit the Ingress answering it and stopped, so
+# learning where that address ends up meant pressing the Ingress, then the
+# Service, then the Pod, one hop at a time, while the rest of the route sat on
+# screen dimmed. The chart walks the chain itself -- address, routes-to,
+# selects -- up from the selection and down from it, and every object and line
+# on it keeps full strength and its relation's name. Objects no request travels
+# to are untouched, and a Pod still keeps its ConfigMaps and Secrets lit.
+# Rolling back to 0.8.49 returns the one-hop trace and changes nothing else.
+version: 0.8.50
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3288,6 +3300,10 @@ dependencies:
     # covers. The rail beside the chart scrolls in its own column instead of
     # printing over the Secrets switch at the page foot, measured at 1280x900
     # as 97px of object names over the switch before the fix and none after.
-    version: "0.1.83"
+    # 0.1.84 (image 0.2.81) widens what the chart's trace answers: selecting an
+    # address, an Ingress, a Service or a Pod lights the whole request chain
+    # (address -> routes-to -> selects) instead of one hop, without turning
+    # around at a Service and without replacing plain adjacency.
+    version: "0.1.84"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
