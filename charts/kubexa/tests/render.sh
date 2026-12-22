@@ -213,11 +213,20 @@ assert_vmalert_rules() {
   # impossible to confirm from inside the platform -- the pinger logs one line
   # per outcome change by design, and on a week-old pod kubelet had rotated it
   # away. Nothing else reads those two series.
+  # KubexaTelemetryDeadManNotAsserting is its sibling, pinned for a reason the
+  # 2026-12-21 outage made concrete: an ext4 journal abort took Loki and
+  # VictoriaMetrics read-only in the same three seconds, and VictoriaMetrics
+  # storing nothing means every OTHER rule in this list evaluated against a
+  # hole exactly as wide as the outage -- count(up) has no samples for 2h50m.
+  # Loki meanwhile stayed 1/1 Running, answered /ready with 200, and discarded
+  # every chunk. Delete this rule and the only remaining observer of the
+  # telemetry plane is the plane itself.
   for rule in KubexaPasswordBreachCheckFailing KubexaSessionGateFailing KubexaSessionGateErroring \
     KubexaAgentExportStalled KubexaAgentSendStalled \
     KubexaConsumerNotDraining LokiRuntimeConfigRejected \
     KubexaBackupNotRunning KubexaAgentTokenPoolUnseeded \
-    KubexaConsumerPartialReject KubexaDeadManNotAsserting; do
+    KubexaConsumerPartialReject KubexaDeadManNotAsserting \
+    KubexaTelemetryDeadManNotAsserting; do
     if grep -qE "^[[:space:]]*- alert: $rule$" <<< "$doc"; then
       ok "$profile: vmalert rule $rule"
     else

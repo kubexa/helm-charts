@@ -774,9 +774,26 @@ vmalert:
               # fires. That is correct -- an unverified switch is not a switch
               # -- and the pinger's first tick runs at startup, not after an
               # interval, so a healthy rollout never approaches the 10m window.
+              #
+              # ORDERING: this selector requires an apiserver image that
+              # publishes the `switch` label (kubexa-backend >= the image this
+              # chart version pins). Between a chart that selects on the label
+              # and an image that does not publish it, this rule matches zero
+              # series and watches nothing -- silently, which is the exact
+              # failure the switch exists to end. Ship the image first, or ship
+              # both in one umbrella release, which is what this chart's
+              # appVersion bump does.
+              #
+              # Selected on switch="critical" rather than left bare. The
+              # apiserver runs a second switch for the telemetry plane, and
+              # both publish these series under a `switch` label. Without the
+              # selector this rule still matches per switch -- `and` joins on
+              # identical label sets -- but it would describe a telemetry lapse
+              # with the apiserver's text, sending whoever reads it to look for
+              # a dead API that is serving fine.
               - alert: KubexaDeadManNotAsserting
                 expr: |
-                  kubexa_apiserver_deadman_enabled == 1 and (time() - kubexa_apiserver_deadman_last_success_timestamp_seconds) > 600
+                  kubexa_apiserver_deadman_enabled{switch="critical"} == 1 and (time() - kubexa_apiserver_deadman_last_success_timestamp_seconds{switch="critical"}) > 600
                 for: 5m
                 labels:
                   severity: critical
@@ -784,6 +801,41 @@ vmalert:
                 annotations:
                   summary: "The dead man's switch has not asserted liveness for 10 minutes"
                   description: "This apiserver is configured to ping an external dead man's switch but has not delivered a ping in over 10 minutes, so nothing outside this cluster would now be told if it died -- and the external check may already be alarming. Read kubexa_apiserver_deadman_pings_total by result to see which: rejected means the check answered non-2xx (wrong or revoked URL), error means the request could not be made (egress or DNS), skipped means a critical dependency is down and the switch is deliberately lapsing, and no increase at all means the pinger is not ticking."
+
+              # The telemetry plane's switch. Added 2026-12-22, after an outage
+              # this alert group could not have reported: an ext4 journal abort
+              # left three volumes read-only, Loki spent 2h49m at 1/1 Running
+              # answering /ready with 200 and discarding every chunk, and
+              # VictoriaMetrics -- a casualty of the same fault -- stored
+              # nothing for the duration. count(up) has a hole exactly the
+              # width of the outage, so EVERY rule in this file, including the
+              # one above, evaluated against no data. That is the limit of
+              # alerting on metrics: the store is in the failure domain.
+              #
+              # This rule is therefore the lesser half of the pair. The
+              # external check is the half that works when VictoriaMetrics is
+              # gone; this one reports the switch itself going inert while the
+              # platform is otherwise healthy, which the external check cannot
+              # tell from a healthy platform that stopped pinging.
+              #
+              # 30 minutes, not 10: the telemetry pinger ticks every 5m
+              # (config.telemetryDeadMan.interval), so 600s would fire on two
+              # missed ticks and a single slow scrape. Six missed ticks is a
+              # real lapse.
+              #
+              # warning, not critical: a telemetry fault does not stop the
+              # product serving, which is exactly why these checks are NOT on
+              # the readiness handler.
+              - alert: KubexaTelemetryDeadManNotAsserting
+                expr: |
+                  kubexa_apiserver_deadman_enabled{switch="telemetry"} == 1 and (time() - kubexa_apiserver_deadman_last_success_timestamp_seconds{switch="telemetry"}) > 1800
+                for: 5m
+                labels:
+                  severity: warning
+                  component: apiserver
+                annotations:
+                  summary: "The telemetry dead man's switch has not asserted liveness for 30 minutes"
+                  description: "The apiserver is configured to ping an external check while Loki is still flushing chunks and VictoriaMetrics still answers, and has not delivered that ping in over 30 minutes. Read kubexa_apiserver_deadman_pings_total{switch=\"telemetry\"} by result: skipped means a telemetry probe is failing and the switch is deliberately lapsing -- check Loki's loki_ingester_chunks_flush_failures_total, which rises while its volume is read-only even though /ready still answers 200. rejected or error mean the ping itself cannot be delivered."
 
           - name: gateway
             rules:
