@@ -1450,10 +1450,31 @@ type: application
 # to are untouched, and a Pod still keeps its ConfigMaps and Secrets lit.
 # Rolling back to 0.8.49 returns the one-hop trace and changes nothing else.
 #
-# 0.8.51 adds two upstream exporters as optional dependencies --
+# 0.8.51 carries two unrelated halves, and both of them exist because of the
+# 2026-12-21 outage.
+#
+# The FIRST half is the telemetry plane's dead man's switch. apiserver moves to
+# chart 0.4.86 and agentserver to 0.2.66, both on image 0.5.77, and the
+# preflight, selftest and supportBundle pins in this chart's OWN values move
+# with them -- four places name that image and render.sh compares them, so they
+# are bumped in one commit or not at all. The lapse rule this chart already
+# ships selects on switch="critical", and 0.5.77 is the FIRST image that
+# publishes the `switch` label; a chart selecting it against an older image
+# matches zero series, which looks exactly like a rule with nothing to report.
+# That is why the image cannot trail the chart here, in either direction.
+#
+# The second switch needs a URL in the keys Secret under
+# telemetry-dead-man-url, pointing at a DIFFERENT external check from the first
+# one. One check fed by two heartbeats can never go quiet, because whichever
+# switch is still healthy holds it open for the one that failed. With no URL
+# the pinger stays off, the apiserver logs a Warn saying so, and the series is
+# still created at zero -- so "off" and "absent from this build" stay
+# distinguishable.
+#
+# The SECOND half adds two upstream exporters as optional dependencies --
 # kube-state-metrics and prometheus-node-exporter, both default-off -- and five
-# vmalert rules that read them. No image moves; the only template that changes
-# is the rules ConfigMap.
+# vmalert rules that read them. The only template that changes for this half is
+# the rules ConfigMap.
 #
 # WHAT THIS DOES NOT DO, first, because the 2026-12-21 outage is why anyone
 # asks for these two charts. It does NOT make that fault class detectable.
@@ -1496,9 +1517,13 @@ type: application
 # is quoted because annotations are map[string]string and an unquoted 9100 is
 # a number the API server refuses.
 #
-# Rolling back to 0.8.50 removes the five rules. It leaves the exporters
-# installed if they were enabled; set kubeStateMetrics.enabled and
-# nodeExporter.enabled to false to remove those too.
+# Rolling back to 0.8.50 removes the five rules AND returns the image to
+# 0.5.76, which takes the telemetry switch with it -- the second switch stops
+# pinging and its external check goes quiet, which is what that check reports
+# as a fault. Pause or remove the check before rolling back, or it will page
+# about a rollback. It leaves the exporters installed if they were enabled; set
+# kubeStateMetrics.enabled and nodeExporter.enabled to false to remove those
+# too.
 version: 0.8.51
 appVersion: "0.1.0"
 keywords:
@@ -2216,7 +2241,15 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.85"
+    # 0.4.86 is the FIRST published chart that carries the telemetry plane's
+    # dead man's switch. Its templates were committed at 0.4.85 -- an already
+    # published version -- but that republish failed at the GHCR push step, and
+    # the published 0.4.85 was pulled back and verified to hold no telemetry
+    # key at all. So 0.4.85 and 0.4.86 are not the same change with a different
+    # number: pinning 0.4.85 here would install a chart that cannot wire the
+    # second switch, while this repository's source for that version says it
+    # can.
+    version: "0.4.86"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2528,7 +2561,9 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.65"
+    # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
+    # runs the same binary as the apiserver. It pings no switch of its own.
+    version: "0.2.66"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
