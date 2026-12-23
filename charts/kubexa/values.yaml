@@ -392,6 +392,61 @@ loki:
 # it and vmalert authenticates against nothing. Turn it on and the apiserver
 # route it posts to is mounted for free the moment that value is set.
 #
+# ----------------------------------------------------------------------------
+# kube-state-metrics and node-exporter: the two upstream exporters the platform
+# group's newer rules read. Both default OFF, like vmalert above.
+#
+# Default off for a reason that is not caution. A self-hosted cluster very
+# often already runs both -- every managed Prometheus bundle ships them -- and
+# a second node-exporter DaemonSet is the kind of duplicate that works until it
+# does not. Where they already exist, leave these off: the rules below read the
+# standard metric names and do not care which install produced them.
+#
+# THE ONE VALUE THAT MUST NOT BE DROPPED is the port annotation. The scrape job
+# in victoriaMetrics.scrapeConfig keeps a service endpoint only when
+# prometheus.io/port EQUALS a container port number -- `action: keep_if_equal`
+# over __meta_kubernetes_service_annotation_prometheus_io_port and
+# __meta_kubernetes_pod_container_port_number. Both upstream charts annotate
+# prometheus.io/scrape: "true" in their own templates and NEITHER sets a port,
+# so at their defaults they install clean, report 1/1 Running, pass every
+# readiness probe, and are never scraped once. There is no error anywhere for
+# that state -- see the fleet of rules that exist because an unrun check looks
+# exactly like a clean one.
+#
+# Only the port is set here. Setting scrape as well renders the key twice,
+# because each chart writes its own copy first. The value is quoted because
+# annotations are map[string]string: unquoted, 9100 is a YAML number and the
+# API server rejects the object.
+#
+# Verify after enabling -- `kubectl get pods` is not the check:
+#   kubectl -n kubexa exec deploy/... or port-forward VictoriaMetrics, then
+#   /api/v1/query?query=count(kube_pod_info)       -- expect non-zero
+#   /api/v1/query?query=count(node_filesystem_size_bytes)  -- expect non-zero
+# Zero with both pods Running means the port annotation did not survive.
+kubeStateMetrics:
+  enabled: false
+  service:
+    annotations:
+      prometheus.io/port: "8080"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 192Mi
+
+nodeExporter:
+  enabled: false
+  service:
+    annotations:
+      prometheus.io/port: "9100"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+
 # The rules below are copied verbatim from deployments/vmalert's
 # values-apexcrawl.yaml as it stood the day this was bundled -- same
 # datasource/notifier URLs, same Secret name, same 19 rules across 8
@@ -653,6 +708,155 @@ vmalert:
                 annotations:
                   summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in under 14 days"
                   description: "{{ $value | printf \"%.1f\" }} days left. cert-manager should have renewed this around 30 days out, so renewal is not working."
+
+              # ----------------------------------------------------------
+              # The five rules below read kube-state-metrics and
+              # node-exporter, both of which are OFF in this chart's
+              # defaults. With either one off its rules evaluate against an
+              # empty series set and never fire: silent, not wrong, exactly
+              # like KubexaDeadManNotAsserting on an older image. None of
+              # them uses absent(), which is the construct that WOULD turn
+              # "the exporter is not installed" into a permanent alert.
+              #
+              # They cover the slow class only. The 2026-12-21 read-only
+              # outage is NOT in their reach and no threshold here would put
+              # it there -- the PVCs that failed sit under /var/lib/kubelet,
+              # which node-exporter excludes by default, and the samples
+              # would land in the VictoriaMetrics whose own disk was one of
+              # the three casualties. The dead man's switches own that class.
+              # ----------------------------------------------------------
+
+              # The node's own OS disk. Nothing else in this file reads it:
+              # KubexaVolumeFilling is kubelet_volume_stats_*, which exists
+              # per PVC and says nothing about the filesystem kubelet, the
+              # container runtime and every image layer actually live on. On
+              # apexcrawl that is 457.7GiB at 27% used, watched by nothing
+              # until this rule.
+              #
+              # tmpfs and ramfs are excluded HERE because node-exporter does
+              # not exclude them: its shipped --collector.filesystem.fs-types-exclude
+              # lists overlay, squashfs, sysfs and twenty others, and tmpfs
+              # is not among them. Without this matcher the rule fires on
+              # /run/lock, which is 5MiB by design and routinely near full.
+              - alert: KubexaNodeDiskFilling
+                expr: |
+                  node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs"} < 0.15
+                for: 30m
+                labels:
+                  severity: warning
+                  component: platform
+                annotations:
+                  summary: "Node filesystem {{ $labels.mountpoint }} is over 85% full"
+                  description: "{{ $value | humanizePercentage }} of {{ $labels.mountpoint }} on {{ $labels.instance }} is free. This is the node's own disk, not a PVC -- when it fills, kubelet starts evicting pods and image pulls fail. 30m because an image pull transiently consumes a large part of it."
+
+              # Read-only is a different fault from full, and the platform has
+              # now paid to learn it: on 2026-12-21 three volumes went
+              # read-only at 33%, 10% and 2% used. EROFS, not ENOSPC. Freeing
+              # space would have changed nothing.
+              #
+              # `for` is deliberately short. Every other threshold in this file
+              # is padded against flapping; this condition cannot flap. ext4
+              # mounted errors=remount-ro stays read-only until the filesystem
+              # is unmounted and fsck'd -- remount does not clear an aborted
+              # journal. A single scrape seeing this is already the whole
+              # truth, so 2m is pure confirmation, not patience.
+              #
+              # Scope: this sees the HOST filesystems only, for the exclusion
+              # reason given above. It is the rule that would name a read-only
+              # root, and it is not the rule that would have named 2026-12-21.
+              - alert: KubexaNodeFilesystemReadOnly
+                expr: |
+                  node_filesystem_readonly{fstype!~"tmpfs|ramfs"} == 1
+                for: 2m
+                labels:
+                  severity: critical
+                  component: platform
+                annotations:
+                  summary: "Node filesystem {{ $labels.mountpoint }} is mounted read-only"
+                  description: "{{ $labels.mountpoint }} on {{ $labels.instance }} rejects every write with EROFS. This does not clear itself and remount will not fix it: the volume must be detached and fsck'd. Check /sys/fs/ext4/*/errors_count and first_error_time, which survive the dmesg ring buffer."
+
+              # A pod that keeps dying and keeps being restarted reports
+              # nothing else: it is Running between crashes, its readiness
+              # probe passes, and no rule above counts restarts.
+              #
+              # THE `and` CLAUSE IS LOAD-BEARING, and it is here because of a
+              # defect this platform already shipped once. MetricsQL computes
+              # increase() from a SINGLE sample -- a series that appears for
+              # the first time carrying the value 7 yields increase 7 over any
+              # lookbehind, so a freshly installed kube-state-metrics would
+              # report every pod's lifetime restart count as a storm within
+              # one scrape. Requiring a sample to exist an hour ago makes the
+              # rule measure a delta instead of a first sighting.
+              - alert: KubexaPodRestartStorm
+                expr: |
+                  increase(kube_pod_container_status_restarts_total[1h]) > 5
+                    and kube_pod_container_status_restarts_total offset 1h
+                for: 10m
+                labels:
+                  severity: warning
+                  component: platform
+                annotations:
+                  summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | printf \"%.0f\" }} times in an hour"
+                  description: "Container {{ $labels.container }} is crash-looping. Between crashes the pod reports Running and its probes pass, so nothing else here reports it. Read the previous container's logs, not the current one's."
+
+              # Scoped to the kubexa namespace, and that is a departure from
+              # this group's rule about scope -- worth stating rather than
+              # leaving as an inconsistency. The volume and node rules above
+              # are deliberately cluster-wide because a full disk or a dead
+              # node degrades everything sharing the hardware, this platform
+              # included. A degraded Deployment in somebody else's namespace
+              # is the opposite: real, but not actionable from here, and
+              # apexcrawl carries 33 Deployments across 22 namespaces.
+              #
+              # A rollout makes this true for as long as it takes to roll, so
+              # 15m is the shortest honest window. A Deployment scaled to zero
+              # compares 0 < 0 and is false.
+              - alert: KubexaDeploymentDegraded
+                expr: |
+                  kube_deployment_status_replicas_available{namespace="kubexa"} < kube_deployment_spec_replicas{namespace="kubexa"}
+                for: 15m
+                labels:
+                  severity: warning
+                  component: platform
+                annotations:
+                  summary: "Deployment {{ $labels.deployment }} is short of replicas"
+                  description: "{{ $labels.namespace }}/{{ $labels.deployment }} has fewer available replicas than it asks for and has for 15 minutes, which is longer than any rollout here takes. Check for unschedulable pods, failing probes, or an image that will not pull."
+
+              # kube-state-metrics turns the node's conditions into series,
+              # which is the only way an alert can read them. On AKS that
+              # includes node-problem-detector's own conditions --
+              # ReadonlyFilesystem, FilesystemCorruptionProblem, KernelDeadlock,
+              # KubeletProblem, ContainerRuntimeProblem and the Frequent*Restart
+              # family -- alongside kubelet's DiskPressure, MemoryPressure and
+              # PIDPressure.
+              #
+              # Tempering the expectation, because the conditions LOOK like
+              # they already cover the worst case and do not: on 2026-12-21
+              # every one of them stayed false. ReadonlyFilesystem and
+              # FilesystemCorruptionProblem both still report
+              # lastTransitionTime 2026-12-20T00:15:49Z, a day before the
+              # fault. NPD watches the host root filesystem and did not
+              # classify "Aborting journal on device nvme0n7-8" as corruption.
+              # So this rule reports node conditions when they move; it is not
+              # a second opinion on PVC health.
+              #
+              # Ready is excluded because its healthy value is true, so it
+              # cannot share this expression. VMEventScheduled is excluded
+              # deliberately: it announces PLANNED Azure maintenance, not a
+              # fault, and on a single-node cluster it would page for every
+              # routine host update. If the planned restart of the whole
+              # platform is worth knowing about -- on one node it arguably is
+              # -- it wants its own rule at warning, not a critical here.
+              - alert: KubexaNodeConditionBad
+                expr: |
+                  kube_node_status_condition{condition!~"Ready|VMEventScheduled",status="true"} == 1
+                for: 10m
+                labels:
+                  severity: critical
+                  component: platform
+                annotations:
+                  summary: "Node {{ $labels.node }} reports {{ $labels.condition }}"
+                  description: "{{ $labels.node }} has had condition {{ $labels.condition }} set for 10 minutes. Pressure conditions mean kubelet is evicting or about to; the node-problem-detector conditions mean it found a host fault. Neither clears without intervention."
 
           - name: apiserver
             rules:

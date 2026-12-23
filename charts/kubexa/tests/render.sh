@@ -221,12 +221,26 @@ assert_vmalert_rules() {
   # Loki meanwhile stayed 1/1 Running, answered /ready with 200, and discarded
   # every chunk. Delete this rule and the only remaining observer of the
   # telemetry plane is the plane itself.
+  # KubexaNodeDiskFilling and KubexaNodeFilesystemReadOnly are pinned on the
+  # same test as the rest: delete either and the loss is reported by nothing.
+  # Every other volume rule in this chart reads kubelet_volume_stats_*, which
+  # exists once per PVC and is silent about the filesystem kubelet, containerd
+  # and every image layer actually live on -- 457.7GiB of it on apexcrawl,
+  # watched by nothing before these two. The read-only one is pinned for the
+  # sharper reason: the platform has already been taught, on 2026-12-21, that
+  # EROFS and ENOSPC are different faults with one symptom, and the byte rule
+  # above returns a healthy number for a volume that accepts no writes at all.
+  # The other three new rules (KubexaPodRestartStorm, KubexaDeploymentDegraded,
+  # KubexaNodeConditionBad) are NOT pinned on purpose: each reports something
+  # a human would also notice from `kubectl get pods`, so losing one costs
+  # promptness rather than the only copy of a signal.
   for rule in KubexaPasswordBreachCheckFailing KubexaSessionGateFailing KubexaSessionGateErroring \
     KubexaAgentExportStalled KubexaAgentSendStalled \
     KubexaConsumerNotDraining LokiRuntimeConfigRejected \
     KubexaBackupNotRunning KubexaAgentTokenPoolUnseeded \
     KubexaConsumerPartialReject KubexaDeadManNotAsserting \
-    KubexaTelemetryDeadManNotAsserting; do
+    KubexaTelemetryDeadManNotAsserting \
+    KubexaNodeDiskFilling KubexaNodeFilesystemReadOnly; do
     if grep -qE "^[[:space:]]*- alert: $rule$" <<< "$doc"; then
       ok "$profile: vmalert rule $rule"
     else
