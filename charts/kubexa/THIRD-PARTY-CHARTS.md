@@ -20,11 +20,14 @@ their vendors published them, and each vendor's licence governs its own chart.
 
 ## What travels in the package
 
-Ten third-party chart units ship inside `kubexa-<version>.tgz`. Four are
-dependencies of this chart; the other six are vendored inside those four, and
+Twelve third-party chart units ship inside `kubexa-<version>.tgz`. Six are
+dependencies of this chart; the other six are vendored inside those six, and
 they travel whether or not they are switched on -- a `condition` that keeps a
 subchart's objects out of the render does not keep its files out of the
-tarball.
+tarball. `kube-state-metrics` and `prometheus-node-exporter` are the clearest
+case of that last sentence: both are `enabled: false` by default and neither
+renders a single object on a default install, and both are in this table
+anyway, because the tarball carries them regardless.
 
 | Chart | Version | Licence | Reached through |
 | --- | --- | --- | --- |
@@ -38,6 +41,8 @@ tarball.
 | grafana-agent-operator | 0.5.2 | Apache-2.0 | inside loki (off by default) |
 | rollout-operator | 0.50.0 | Apache-2.0 | inside loki (off by default) |
 | crds | 0.1.0 | Apache-2.0 | inside rollout-operator |
+| kube-state-metrics | 9.2.0 | Apache-2.0 | dependency (off by default) |
+| prometheus-node-exporter | 6.0.1 | Apache-2.0 | dependency (off by default) |
 
 **What this file does not cover: the container images these charts deploy.**
 Those are not in the package. Helm writes an image reference into a manifest
@@ -155,16 +160,43 @@ mode; this chart runs Loki single-binary and leaves it off.
 Not a project of its own: the CRD half of the `rollout-operator` chart, split
 into a subchart by its own authors, and covered by the same licence.
 
+### kube-state-metrics 9.2.0
+
+* SPDX-License-Identifier: Apache-2.0
+* Upstream: <https://github.com/prometheus-community/helm-charts/tree/kube-state-metrics-9.2.0/charts/kube-state-metrics>
+* Licence text as published at: <https://raw.githubusercontent.com/prometheus-community/helm-charts/kube-state-metrics-9.2.0/LICENSE>
+
+A dependency of this chart, `enabled: false` by default. It carries no
+subchart of its own and, like the other eleven units here, no licence file
+inside its archive.
+
+### prometheus-node-exporter 6.0.1
+
+* SPDX-License-Identifier: Apache-2.0
+* Upstream: <https://github.com/prometheus-community/helm-charts/tree/prometheus-node-exporter-6.0.1/charts/prometheus-node-exporter>
+* Licence text as published at: <https://raw.githubusercontent.com/prometheus-community/helm-charts/prometheus-node-exporter-6.0.1/LICENSE>
+
+A dependency of this chart, `enabled: false` by default, for the same reason
+as the one above: a self-hosted cluster very often already runs it, and a
+second DaemonSet would collide with the first on the host network.
+
 ## Full text: Apache-2.0
 
 Reproduced once rather than ten times, because it is the same text in every
 case and that is a measurement, not an assumption: the copies published by
-`nats-io/k8s`, `VictoriaMetrics/helm-charts`, `grafana/loki` and
-`grafana/rollout-operator` are byte-identical, and the two that differ do so
-only outside the licence itself -- `grafana/agent` adds a leading blank line,
-and `grafana/helm-charts` fills in the appendix's `Copyright [yyyy] [name of
-copyright owner]` placeholder. Below is the canonical text with the
-placeholder left as the licence publishes it.
+`nats-io/k8s`, `VictoriaMetrics/helm-charts`, `grafana/loki`,
+`grafana/rollout-operator` and `prometheus-community/helm-charts` are
+byte-identical, and the two that differ do so only outside the licence itself
+-- `grafana/agent` adds a leading blank line, and `grafana/helm-charts` fills
+in the appendix's `Copyright [yyyy] [name of copyright owner]` placeholder.
+Below is the canonical text with the placeholder left as the licence publishes
+it.
+
+`prometheus-community` was added to that list on 2026-12-23 by diffing its
+LICENSE at both new tags against the block below: 201 lines each, no
+difference, and the two tags' copies identical to each other. The claim above
+is re-measured when a source joins it, rather than extended on the assumption
+that Apache-2.0 is Apache-2.0.
 
 ```
                                  Apache License

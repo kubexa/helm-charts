@@ -1588,6 +1588,19 @@ for profile in "${profiles[@]}"; do
   done
 done
 
+# The notices check runs here, last, and the reason is a release that went red
+# on 2026-12-23. Two dependencies were added, this script said "all profiles
+# clean", helm lint passed, kubeconform passed, and the umbrella release then
+# failed on tests/notices.sh -- a gate that lives ONLY in
+# .github/workflows/umbrella-release.yaml and that nothing local ran. A chart
+# change cannot make this script red and that one green any more: adding a
+# dependency changes what the package redistributes, and that is this script's
+# business too, whatever the dependency's `condition` says. Both read the same
+# resolved charts/ directory, so neither needs setup the other does not.
+if ! "$(dirname "$0")/notices.sh"; then
+  FAILURES=$((FAILURES + 1))
+fi
+
 if [ "$FAILURES" -gt 0 ]; then
   echo "$FAILURES failure(s)" >&2
   exit 1
