@@ -425,6 +425,37 @@ loki:
 # Zero with both pods Running means the port annotation did not survive.
 kubeStateMetrics:
   enabled: false
+  # Both overrides below are required, and they fix DIFFERENT things. Helm
+  # substitutes the ALIAS for .Chart.Name, and this chart's aliases are
+  # camelCase, so an aliased subchart with neither override renders
+  # metadata.name as <release>-kubeStateMetrics -- measured, not assumed:
+  # removing both from this block renders `name: t-kubeStateMetrics` and the
+  # API server refuses it, because metadata.name must be a DNS-1035 label,
+  # lower case only.
+  #
+  # NOTHING LOCAL CATCHES THAT. helm template renders it, helm lint passes it,
+  # and kubeconform -strict validates it, because the name regexes are enforced
+  # by the API server and by nothing ahead of it. It was found with
+  # `kubectl apply --dry-run=server`, which is the only check that answers --
+  # and then a SECOND time by the same command, on containers[0].name, after
+  # fullnameOverride alone had fixed the object names. The tests/profiles
+  # exporters.yaml profile and assert_object_names_are_dns_safe exist so this
+  # is caught by `helm template` from now on.
+  #
+  # Being exact, because the obvious reading is wrong: nameOverride alone would
+  # also produce a legal object name here (the fullname helper falls back to
+  # <release>-<nameOverride>). fullnameOverride is still stated, like every
+  # other subchart in this file, so the name does not depend on what the
+  # release is called -- other values here address these objects by name.
+  fullnameOverride: kubexa-kube-state-metrics
+  # fullnameOverride alone is NOT enough, exactly as the loki block below
+  # records for the same class of bug. It fixes the object names and leaves
+  # the CONTAINER name, which this chart derives from the
+  # "kube-state-metrics.name" helper -- and that reads .Chart.Name, which Helm
+  # has already replaced with the alias. Without this the Deployment renders
+  # containers[0].name: kubeStateMetrics and the API server rejects it on a
+  # lowercase RFC 1123 label, after every object before it validated fine.
+  nameOverride: kube-state-metrics
   service:
     annotations:
       prometheus.io/port: "8080"
@@ -437,6 +468,20 @@ kubeStateMetrics:
 
 nodeExporter:
   enabled: false
+  # Same DNS-1035 requirement as kubeStateMetrics above: the alias would
+  # otherwise name these objects kubexa-nodeExporter and the API server would
+  # reject them.
+  fullnameOverride: kubexa-node-exporter
+  # Not a naming preference. The scrape job runs
+  # `action: labelmap, regex: __meta_kubernetes_service_label_(.+)`, so every
+  # Service label becomes a METRIC label -- without this the whole exporter's
+  # series carry app_kubernetes_io_name="nodeExporter" in camelCase, which is
+  # the one value in the store that does not match its own component's name.
+  # KubexaTargetAbsent already selects on that label, and the next rule that
+  # does would silently match nothing. Labels permit upper case, so neither
+  # the API server nor kubeconform objects; only reading the rendered labels
+  # does.
+  nameOverride: node-exporter
   service:
     annotations:
       prometheus.io/port: "9100"
