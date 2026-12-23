@@ -1449,7 +1449,82 @@ type: application
 # on it keeps full strength and its relation's name. Objects no request travels
 # to are untouched, and a Pod still keeps its ConfigMaps and Secrets lit.
 # Rolling back to 0.8.49 returns the one-hop trace and changes nothing else.
-version: 0.8.50
+#
+# 0.8.51 carries two unrelated halves, and both of them exist because of the
+# 2026-12-21 outage.
+#
+# The FIRST half is the telemetry plane's dead man's switch. apiserver moves to
+# chart 0.4.86 and agentserver to 0.2.66, both on image 0.5.77, and the
+# preflight, selftest and supportBundle pins in this chart's OWN values move
+# with them -- four places name that image and render.sh compares them, so they
+# are bumped in one commit or not at all. The lapse rule this chart already
+# ships selects on switch="critical", and 0.5.77 is the FIRST image that
+# publishes the `switch` label; a chart selecting it against an older image
+# matches zero series, which looks exactly like a rule with nothing to report.
+# That is why the image cannot trail the chart here, in either direction.
+#
+# The second switch needs a URL in the keys Secret under
+# telemetry-dead-man-url, pointing at a DIFFERENT external check from the first
+# one. One check fed by two heartbeats can never go quiet, because whichever
+# switch is still healthy holds it open for the one that failed. With no URL
+# the pinger stays off, the apiserver logs a Warn saying so, and the series is
+# still created at zero -- so "off" and "absent from this build" stay
+# distinguishable.
+#
+# The SECOND half adds two upstream exporters as optional dependencies --
+# kube-state-metrics and prometheus-node-exporter, both default-off -- and five
+# vmalert rules that read them. The only template that changes for this half is
+# the rules ConfigMap.
+#
+# WHAT THIS DOES NOT DO, first, because the 2026-12-21 outage is why anyone
+# asks for these two charts. It does NOT make that fault class detectable.
+# Measured on apexcrawl, not assumed:
+#   - node-exporter's own default excludes the mounts that failed. Rendering
+#     the chart prints
+#     --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+#     and all three read-only volumes were PVCs mounted under exactly that
+#     path, so node_filesystem_readonly never had a series for them.
+#   - AKS already runs node-problem-detector, and it was blind too: every node
+#     condition (ReadonlyFilesystem, FilesystemCorruptionProblem, KernelDeadlock)
+#     still reports lastTransitionTime 2026-12-20T00:15:49Z -- a full day BEFORE
+#     the 19:58 fault. Not one of them moved.
+#   - and the decisive one: these series would be written to VictoriaMetrics,
+#     whose own disk was one of the three that went read-only. count(up) has no
+#     samples at all for 2h50m. A detector the fault switches off detects
+#     nothing, whatever it is pointed at.
+# That fault class belongs to the dead man's switches, which ping from outside
+# the cluster and are the only observers that survived it.
+#
+# What these two DO buy is the slow class, which nothing here watches today:
+# the node's own OS disk (457.7Gi, 27% used -- kubelet_volume_stats covers
+# PVCs only, so no existing rule reads the host filesystem at all), restart
+# storms, replica shortfalls, and those node conditions once they DO move.
+#
+# Cost, measured rather than estimated: VictoriaMetrics holds 52,360 active
+# series in 5.7GiB of a 50Gi volume at 274.8MiB RSS against a 1Gi limit. One
+# node yields roughly 1k node-exporter series; kube-state-metrics over 52 pods,
+# 201 replicasets, 33 deployments, 43 services and 9 PVCs yields roughly 5-8k.
+# Call it +12-17% on every axis, with headroom on all three.
+#
+# Turning them on needs no scrape-config change -- the existing
+# kubernetes-service-endpoints job is annotation-driven -- but that job is
+# strict in a way that bites. It keeps a target only when prometheus.io/port
+# EQUALS a container port number (action: keep_if_equal), and BOTH upstream
+# charts ship prometheus.io/scrape with no port at all. Left at their defaults
+# the two exporters come up 1/1 Running and are never scraped, silently. The
+# values block sets the port annotation and ONLY the port: each chart hardcodes
+# scrape in its own template, so setting both renders a duplicate YAML key. It
+# is quoted because annotations are map[string]string and an unquoted 9100 is
+# a number the API server refuses.
+#
+# Rolling back to 0.8.50 removes the five rules AND returns the image to
+# 0.5.76, which takes the telemetry switch with it -- the second switch stops
+# pinging and its external check goes quiet, which is what that check reports
+# as a fault. Pause or remove the check before rolling back, or it will page
+# about a rollback. It leaves the exporters installed if they were enabled; set
+# kubeStateMetrics.enabled and nodeExporter.enabled to false to remove those
+# too.
+version: 0.8.51
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2166,7 +2241,15 @@ dependencies:
     # starts a container that cannot start. tests/render.sh asserts
     # preflight.image.tag equals the image this pin renders, which is why the
     # two move in one commit.
-    version: "0.4.85"
+    # 0.4.86 is the FIRST published chart that carries the telemetry plane's
+    # dead man's switch. Its templates were committed at 0.4.85 -- an already
+    # published version -- but that republish failed at the GHCR push step, and
+    # the published 0.4.85 was pulled back and verified to hold no telemetry
+    # key at all. So 0.4.85 and 0.4.86 are not the same change with a different
+    # number: pinning 0.4.85 here would install a chart that cannot wire the
+    # second switch, while this repository's source for that version says it
+    # can.
+    version: "0.4.86"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2478,7 +2561,9 @@ dependencies:
     # HTTP concern and no agentserver path calls it. DO NOT INSTALL 0.2.51
     # either, for the same reason as apiserver 0.4.70 -- it names the never-built
     # 0.5.61.
-    version: "0.2.65"
+    # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
+    # runs the same binary as the apiserver. It pings no switch of its own.
+    version: "0.2.66"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3307,3 +3392,19 @@ dependencies:
     version: "0.1.84"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
+  # Both default-off via their condition, exactly like vmalert. A self-hosted
+  # cluster very often already runs these two, and a second node-exporter would
+  # collide with the first on the host network, so opting in is deliberate.
+  # Neither is a Kubexa chart: they are the prometheus-community originals,
+  # pinned, and the only values the umbrella sets on them are the scrape port
+  # annotation and resource limits.
+  - name: kube-state-metrics
+    alias: kubeStateMetrics
+    version: "9.2.0"
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: kubeStateMetrics.enabled
+  - name: prometheus-node-exporter
+    alias: nodeExporter
+    version: "6.0.1"
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: nodeExporter.enabled

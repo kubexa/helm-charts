@@ -60,6 +60,78 @@ assert_kubeconform() {
   fi
 }
 
+# Written 2026-12-23, after adding kube-state-metrics and node-exporter cost
+# two rounds of this exact bug. Helm substitutes a dependency's ALIAS for
+# .Chart.Name, so an aliased subchart names its objects after the alias -- and
+# this chart's aliases are camelCase by convention (victoriaMetrics, vmalert,
+# kubeStateMetrics). metadata.name must be a lower-case DNS label and a
+# container name must be a lower-case RFC 1123 label, so an aliased subchart
+# without fullnameOverride AND nameOverride renders objects the API server
+# refuses.
+#
+# NOTHING ELSE IN THIS FILE CATCHES IT, which is the whole reason for the
+# function: helm template renders it happily, helm lint passes it, and
+# kubeconform -strict validates it, because the name regexes are enforced by
+# the API server and by nothing ahead of it. The first version of those two
+# subcharts passed every check here and then failed twice against
+# `kubectl apply --dry-run=server` -- once on metadata.name, and again on
+# containers[0].name after fullnameOverride alone had fixed the first.
+#
+# Deliberately NOT a check on labels: label values legally permit upper case,
+# so an alias leaking into app.kubernetes.io/name is a real problem (the scrape
+# job labelmaps Service labels straight onto every metric) but not one this
+# assertion can call invalid. Read the rendered labels for that.
+assert_object_names_are_dns_safe() {
+  local out=$1 profile=$2
+  local offenders
+
+  # metadata.name: Helm writes `metadata:` at column 0, so its name sits at
+  # exactly two spaces. A comment line can never match -- it starts with `#`.
+  offenders=$(grep -nE '^  name: .*[A-Z]' <<< "$out" || true)
+  if [ -n "$offenders" ]; then
+    fail "$profile: metadata.name is not a lower-case DNS label (an aliased subchart needs fullnameOverride)"
+    sed -n '1,10p' <<< "$offenders"
+  else
+    ok "$profile: every metadata.name is a lower-case DNS label"
+  fi
+
+  # The other half: an alias that reached a name VALUE verbatim. This is the
+  # container-name failure -- kube-state-metrics renders containers[0].name
+  # from a helper that reads .Chart.Name, which Helm has already replaced with
+  # the alias, so the value is the alias itself rather than a prefixed form.
+  #
+  # Matched by exact value against the aliases Chart.yaml declares, NOT by
+  # hunting for upper case in `name:` lines. The first attempt at this did hunt
+  # for upper case, paired each `- name:` with the next nearby `image:`, and
+  # reported NATS_PASSWORD on four profiles: an env var whose valueFrom block
+  # ends just above the container's image line. Env var names are legitimately
+  # upper case and sit at a different column, so no upper-case heuristic
+  # separates them without parsing indentation. An exact match against the
+  # declared aliases needs none of that and cannot produce that false positive.
+  # Only the camelCase aliases. A lower-case alias appearing as a name is
+  # legal and common -- apiserver, consumer and app are all container names,
+  # port names and label values in this very render, and flagging them was the
+  # second false positive this assertion produced before it was narrowed. The
+  # filter is what makes it self-maintaining: any camelCase alias added later
+  # is covered without touching this function.
+  local aliases
+  aliases=$(awk '/^ *alias: /{print $2}' "$CHART/Chart.yaml" | grep '[A-Z]' || true)
+  offenders=""
+  for alias in $aliases; do
+    if grep -qE "^[[:space:]]*-?[[:space:]]*name: $alias\$" <<< "$out"; then
+      offenders="$offenders $alias"
+    fi
+  done
+  if [ -n "$offenders" ]; then
+    fail "$profile: a rendered name is a bare subchart alias ($offenders) -- that subchart needs nameOverride"
+    for alias in $offenders; do
+      grep -nE "^[[:space:]]*-?[[:space:]]*name: $alias\$" <<< "$out" | sed -n '1,3p'
+    done
+  else
+    ok "$profile: no rendered name is a bare subchart alias"
+  fi
+}
+
 assert_no_empty_documents() {
   local out=$1 profile=$2
   # A template whose whole body is inside an {{- if }} that is false renders
@@ -213,11 +285,34 @@ assert_vmalert_rules() {
   # impossible to confirm from inside the platform -- the pinger logs one line
   # per outcome change by design, and on a week-old pod kubelet had rotated it
   # away. Nothing else reads those two series.
+  # KubexaTelemetryDeadManNotAsserting is its sibling, pinned for a reason the
+  # 2026-12-21 outage made concrete: an ext4 journal abort took Loki and
+  # VictoriaMetrics read-only in the same three seconds, and VictoriaMetrics
+  # storing nothing means every OTHER rule in this list evaluated against a
+  # hole exactly as wide as the outage -- count(up) has no samples for 2h50m.
+  # Loki meanwhile stayed 1/1 Running, answered /ready with 200, and discarded
+  # every chunk. Delete this rule and the only remaining observer of the
+  # telemetry plane is the plane itself.
+  # KubexaNodeDiskFilling and KubexaNodeFilesystemReadOnly are pinned on the
+  # same test as the rest: delete either and the loss is reported by nothing.
+  # Every other volume rule in this chart reads kubelet_volume_stats_*, which
+  # exists once per PVC and is silent about the filesystem kubelet, containerd
+  # and every image layer actually live on -- 457.7GiB of it on apexcrawl,
+  # watched by nothing before these two. The read-only one is pinned for the
+  # sharper reason: the platform has already been taught, on 2026-12-21, that
+  # EROFS and ENOSPC are different faults with one symptom, and the byte rule
+  # above returns a healthy number for a volume that accepts no writes at all.
+  # The other three new rules (KubexaPodRestartStorm, KubexaDeploymentDegraded,
+  # KubexaNodeConditionBad) are NOT pinned on purpose: each reports something
+  # a human would also notice from `kubectl get pods`, so losing one costs
+  # promptness rather than the only copy of a signal.
   for rule in KubexaPasswordBreachCheckFailing KubexaSessionGateFailing KubexaSessionGateErroring \
     KubexaAgentExportStalled KubexaAgentSendStalled \
     KubexaConsumerNotDraining LokiRuntimeConfigRejected \
     KubexaBackupNotRunning KubexaAgentTokenPoolUnseeded \
-    KubexaConsumerPartialReject KubexaDeadManNotAsserting; do
+    KubexaConsumerPartialReject KubexaDeadManNotAsserting \
+    KubexaTelemetryDeadManNotAsserting \
+    KubexaNodeDiskFilling KubexaNodeFilesystemReadOnly; do
     if grep -qE "^[[:space:]]*- alert: $rule$" <<< "$doc"; then
       ok "$profile: vmalert rule $rule"
     else

@@ -1,0 +1,36 @@
+# The empty-cluster install with both bundled exporters switched on.
+#
+# This profile exists for the same reason vmalert.yaml does, and the reason is
+# sharper here. kube-state-metrics and prometheus-node-exporter are default
+# OFF, so without this file NO profile renders a single object of theirs --
+# and the two assertions written specifically because they broke
+# (assert_object_names_are_dns_safe) would have run against renders that
+# contain neither, reporting clean forever.
+#
+# Both are aliased subcharts with camelCase aliases, which is the exact shape
+# that renders names the API server refuses: Helm substitutes the alias for
+# .Chart.Name, so without fullnameOverride the objects are named
+# kubexa-kubeStateMetrics, and without nameOverride as well the container is
+# named kubeStateMetrics. Both were caught only by
+# `kubectl apply --dry-run=server`, after helm template, helm lint and
+# kubeconform -strict had all passed. This profile is how that stops being
+# true. Everything else is the default profile's, including the ingress hosts
+# the guards require.
+kubeStateMetrics:
+  enabled: true
+nodeExporter:
+  enabled: true
+app:
+  ingress:
+    enabled: true
+    host: kubexa.example.com
+apiserver:
+  ingress:
+    enabled: true
+    host: kubexa.example.com
+  config:
+    corsAllowedOrigins:
+      - https://kubexa.example.com
+    ws:
+      origins:
+        - https://kubexa.example.com
