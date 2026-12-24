@@ -1524,7 +1524,40 @@ type: application
 # about a rollback. It leaves the exporters installed if they were enabled; set
 # kubeStateMetrics.enabled and nodeExporter.enabled to false to remove those
 # too.
-version: 0.8.51
+#
+# 0.8.52 moves the app chart to 0.1.86 (image 0.2.83) and changes nothing else.
+# No backend image moves, no template of this chart changes, and no rule,
+# exporter or switch is touched -- the four backend image pins stay on 0.5.77.
+#
+# It carries two Sema fixes and one piece of quiet. A PersistentVolumeClaim
+# that was on the diagram the whole time was reported as missing: the server
+# returned it present with five facts on a `mounts` edge, and the chart placed
+# it -- but a card printed only the object's NAME, and one Helm release names
+# its Service, Deployment, ServiceAccount, Secret and PersistentVolumeClaim
+# alike, so five cards read `mongodb` and only a 24px glyph told them apart.
+# The kind prints above the name now. Second, the wheel no longer swallows the
+# page's scroll: it zoomed on every event over the surface, so a diagram that
+# filled the window could not be scrolled past. Ctrl/Cmd and a trackpad pinch
+# zoom; a plain wheel is the page's. Third, /ai/quota's 404 -- the state of
+# every install with no platform AI key, including this one -- is remembered
+# instead of re-asked on every page change.
+#
+# Rolling back to 0.8.51 returns the app to 0.1.84/0.2.81, which is TWO app
+# versions back, not one: 0.8.51 never pinned 0.1.85. It touches nothing on
+# the telemetry or exporter side, so neither dead man's switch and none of the
+# seven rules are affected -- unlike the rollback from 0.8.51 described above,
+# this one pages nobody.
+#
+# A correction to 0.8.51's note, which is published and cannot be amended
+# there: it estimated the two exporters at +12-17% on every axis. Measured on
+# apexcrawl after the install, the real figure was +23% -- 54,751 series and
+# 275.7MiB RSS before, 67,682 and 315.6MiB after. The attribution: 2,616
+# series from node-exporter (the estimate said ~1k, so 2.6x low) and 6,667
+# from kube-state-metrics (5-8k, right). The remaining ~3,600 was rollout
+# churn -- four pod names of the two new workloads still in the active set and
+# cadvisor series re-keyed -- which ages out. The headroom held: 10.9GiB of a
+# 50Gi volume, RSS under the 1Gi limit.
+version: 0.8.52
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3389,7 +3422,21 @@ dependencies:
     # address, an Ingress, a Service or a Pod lights the whole request chain
     # (address -> routes-to -> selects) instead of one hop, without turning
     # around at a Service and without replacing plain adjacency.
-    version: "0.1.84"
+    # 0.1.85 (image 0.2.82) opens the Sema view inside the /explore showcase,
+    # which is the landing site's demo and not this install -- in the product
+    # it changes two `data-` attributes and nothing else. It is named here
+    # because this umbrella skipped it: 0.8.51 still pinned 0.1.84, so an
+    # operator reading the jump from 0.1.84 to 0.1.86 would otherwise find a
+    # version nobody accounts for.
+    # 0.1.86 (image 0.2.83) makes a chart card say what KIND it is. Until now a
+    # card's only on-screen text was the object's name, with the kind in
+    # `aria-label` -- so a pod whose Helm release names its Service,
+    # Deployment, ServiceAccount, Secret and PersistentVolumeClaim alike drew
+    # five cards all reading the same word, and the PersistentVolumeClaim on
+    # screen was reported as missing storage. It also stops the wheel trapping
+    # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
+    # the console re-asking /ai/quota on an install with no platform AI key.
+    version: "0.1.86"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
