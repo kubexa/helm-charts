@@ -1557,7 +1557,7 @@ type: application
 # churn -- four pod names of the two new workloads still in the active set and
 # cadvisor series re-keyed -- which ages out. The headroom held: 10.9GiB of a
 # 50Gi volume, RSS under the 1Gi limit.
-version: 0.8.52
+version: 0.8.53
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2282,7 +2282,11 @@ dependencies:
     # number: pinning 0.4.85 here would install a chart that cannot wire the
     # second switch, while this repository's source for that version says it
     # can.
-    version: "0.4.86"
+    # 0.4.87 only changes branding.logoUrl's default, which pointed at a path
+    # kubexa.dev does not serve: that site answers an unknown path with its
+    # own HTML, so the fetch was a 200 with text/html and every outbound email
+    # drew a broken image. Same image, same templates otherwise.
+    version: "0.4.87"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats

@@ -1918,6 +1918,30 @@ apiserver:
     # Access-Control-Allow-Origin: * to every caller. Set it to the shared
     # origin -- scheme included -- e.g. https://kubexa.example.com.
     corsAllowedOrigins: []
+    # Outbound email. The subchart's own default is provider "log", which
+    # SENDS NOTHING: registration answers 201 and the account stays at
+    # pending_activation forever, and an invitation is never delivered. The
+    # key named here is the one an install gets wrong silently, so it is
+    # spelled out rather than left to the subchart's README:
+    #
+    #   baseUrl is the absolute origin of THIS install's web UI. Every link
+    #   in every email -- activation, password reset, organization invite,
+    #   cluster-collaborator invite -- is built as baseUrl + the path, so a
+    #   wrong value sends your users to somebody else's install. Set it to
+    #   the same host as app.ingress.host, scheme included.
+    #
+    # With a sending provider (resend, sendgrid, smtp) the apiserver REFUSES
+    # TO BOOT unless `from` is set and `baseUrl` is absolute -- a crash loop
+    # while helm reports "deployed". The API key goes in
+    # apiserver.secrets.mailApiKey, never here.
+    #
+    # SMTP host/port/username/password are NOT part of this chart's surface:
+    # they live in the Platform settings screen (category "mail"), together
+    # with runtime overrides for the three keys below.
+    mail:
+      provider: log
+      from: no-reply@example.com
+      baseUrl: ""
     # Off by default: an install where the operator sets nothing stays inert,
     # the same as before this chart could turn web push on at all. Set
     # enabled: true and fill in vapidPublicKey/subject together with
