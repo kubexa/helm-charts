@@ -1960,6 +1960,43 @@ apiserver:
       # backup.enabled=true: the backup job always seals/opens under
       # "default" (cmd/backup has no config path for the id).
       settingsKeyId: ""
+    # The rate limiter in front of the HTTP API, and the only brute-force
+    # control the public auth surface has. Surfaced here because it was
+    # reachable but invisible: the key lives in the apiserver subchart's own
+    # values.yaml, this file never named it, and an operator who reads only
+    # this file (or the self-hosting docs) installs a platform whose
+    # /auth/login accepts attempts as fast as they arrive.
+    #
+    # Off is the subchart's default, repeated here rather than changed, so
+    # this block renders exactly what it rendered before. Turning it on needs
+    # nothing else from you: the per-route budgets for the auth surface are
+    # built into the apiserver (internal/apiserver/ratelimit/rule.go), not
+    # configured here -- login 10/min and register 5/min keyed by e-mail AND
+    # client IP, forgot-password and resend-activation 3/min, each of them
+    # FAIL CLOSED when Redis cannot answer. Everything else takes the
+    # subchart's own default of 100/min keyed by tenant and ROUTE, which is
+    # why switching this on does not need a maintenance window.
+    #
+    # Two things it depends on. It needs Redis: the apiserver builds the
+    # limiter only when a Redis client exists, so with the bundled Valkey off
+    # and no external address this value is inert. And it is read from the
+    # config FILE, never from platform_settings -- nothing in /platform turns
+    # it on, and no running instance picks it up without a restart.
+    #
+    # requests, window and the per-route overrides stay in the apiserver
+    # subchart's values.yaml, where they are documented; set them through
+    # apiserver.config.ratelimit.<key> here when you need to.
+    #
+    # Left COMMENTED rather than written out, deliberately. Spelling
+    # `enabled: false` here would pin it: the day the subchart's default
+    # becomes true, this file would silently hold every umbrella install off.
+    # Uncomment to decide it here; leave it alone to follow the subchart.
+    #
+    # ratelimit:
+    #   enabled: true
+    #   # false closes the gate when Redis cannot answer. The auth routes
+    #   # ignore this either way and stay closed.
+    #   failOpen: true
   ingress:
     enabled: false
     className: nginx

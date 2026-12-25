@@ -1557,7 +1557,45 @@ type: application
 # churn -- four pod names of the two new workloads still in the active set and
 # cadvisor series re-keyed -- which ages out. The headroom held: 10.9GiB of a
 # 50Gi volume, RSS under the 1Gi limit.
-version: 0.8.53
+#
+# 0.8.54 changes no image, no subchart and no template. The only edit is a
+# block of this file's own values that was reachable and invisible:
+# apiserver.config.ratelimit.
+#
+# The rate limiter is the only brute-force control the public auth surface
+# has, and it ships off. Its keys lived solely in the apiserver subchart's
+# values.yaml, so this file -- the file an umbrella operator reads, and the
+# one the self-hosting docs are written against -- never named it. Measured
+# on apexcrawl 2026-12-25: the live release had never set the key, took the
+# subchart default, and /auth/login had accepted attempts as fast as they
+# arrived since the install. The docs said nothing either; what they call
+# "rate limit" is Loki ingestion, a different thing.
+#
+# So `ratelimit.enabled: false` and `failOpen: true` now appear here with the
+# reasoning: that turning it on needs nothing else (the auth budgets are
+# compiled into the apiserver, fail-closed, keyed by e-mail AND IP), that the
+# 100/min default is per tenant and per ROUTE, which is why no window is
+# needed, that it is inert without Redis, and that it is read from the config
+# file so /platform cannot reach it.
+#
+# The block is COMMENTED, not written out, and that is the point: spelling
+# `enabled: false` here would pin it, so the day the subchart's default
+# becomes true this file would silently hold every umbrella install off. A
+# commented block is read by the operator and ignored by Helm. So this chart
+# renders exactly what 0.8.53 rendered -- verified by diffing two renders
+# against each other and against the previous tree's, where the only
+# differing lines are the six per-render generated credentials, identical in
+# shape to the diff of two renders from one unchanged tree.
+#
+# The version number exists because this chart republishes on any change
+# under its directory, so the alternative is 0.8.53 with different contents.
+#
+# An upgrade to it restarts nothing, and that was measured rather than
+# assumed: the only rendered difference is the helm.sh/chart label, on 51
+# object metadata blocks and in no pod template, with no checksum/config
+# annotation moving. Unlike the agent chart -- where that label sits on the
+# config ConfigMap and its checksum rolls the pods -- nothing here rolls.
+version: 0.8.54
 appVersion: "0.1.0"
 keywords:
   - kubexa
