@@ -1625,7 +1625,29 @@ type: application
 # reusing the number would have overwritten a published version. Nothing here
 # ever pinned them.
 #
-version: 0.8.55
+# 0.8.56 moves the backend charts to apiserver 0.4.90 and agentserver 0.2.69
+# (both image 0.5.79). The app stays at 0.1.87 and the consumer at 0.1.5;
+# nothing in either repository moved.
+#
+# What the release carries: the object map reaches the Pod. Until 0.5.78 the
+# graph drew Ingress -> Service -> EndpointSlice and stopped, because no edge
+# existed between a Service and the Pods it selects in either direction -- so
+# the request chain the web UI walks ran out of hops and an Ingress could
+# never be traced to a Pod on screen. 0.5.79 draws that edge from the
+# Service's own selector, per request.
+#
+# ORDER: none. There is no migration, no new config key and no new RBAC
+# permission, so the halves may move in any order and an older app against
+# this backend simply draws the shorter arrow. This is the first backend bump
+# in a while with nothing to sequence, and that is worth saying out loud
+# rather than leaving the reader to infer it from a missing paragraph.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.79 with the
+# rest. They are this file's own values, independent of the apiserver
+# subchart, and tests/render.sh asserts they equal the apiserver's rendered
+# image for exactly that reason.
+#
+version: 0.8.56
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2354,7 +2376,7 @@ dependencies:
     # kubexa.dev does not serve: that site answers an unknown path with its
     # own HTML, so the fetch was a 200 with text/html and every outbound email
     # drew a broken image. Same image, same templates otherwise.
-    version: "0.4.89"
+    version: "0.4.90"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2668,7 +2690,7 @@ dependencies:
     # 0.5.61.
     # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
     # runs the same binary as the apiserver. It pings no switch of its own.
-    version: "0.2.68"
+    version: "0.2.69"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
