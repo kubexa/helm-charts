@@ -1595,7 +1595,37 @@ type: application
 # object metadata blocks and in no pod template, with no checksum/config
 # annotation moving. Unlike the agent chart -- where that label sits on the
 # config ConfigMap and its checksum rolls the pods -- nothing here rolls.
-version: 0.8.54
+# 0.8.55 moves the backend charts to apiserver 0.4.89 and agentserver 0.2.68
+# (both image 0.5.78) and the app chart to 0.1.87 (image 0.2.84). The consumer
+# stays at 0.1.5; nothing in that repository moved.
+#
+# What the release carries: two menu migrations. 0136 deletes the 'explorer'
+# row (the Object Map) and 0137 the 'topology' row, and the app build here is
+# the one whose gates stop reading them. The Object Map survives as a cluster
+# screen reached from inside a cluster; Topology had no other entry point and
+# its screen left the frontend with its row.
+#
+# ORDER, and this one runs the opposite way to the usual upgrade rule, so it
+# is the line to read before upgrading: the WEB UI must not be newer than the
+# DATABASE. The migrate initContainer carries the apiserver's image, so a
+# single `helm upgrade` of this chart moves both together and the hazard does
+# not arise. It arises when the halves are moved separately -- app image
+# pinned ahead of the apiserver's, or the migrations held back -- because then
+# the menu still serves rows whose routes the app has deleted, and they render
+# and lead to Not Found. An older app against the new database is the safe
+# direction: both screens simply disappear, which is the intent.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.78 with the
+# rest. They are this file's own values, independent of the apiserver
+# subchart, and tests/render.sh asserts they equal the apiserver's rendered
+# image for exactly that reason.
+#
+# 0.4.88 and 0.2.67 were published and skipped in the backend repository -- the
+# release note was added to those charts after they had been pushed, and
+# reusing the number would have overwritten a published version. Nothing here
+# ever pinned them.
+#
+version: 0.8.55
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2324,7 +2354,7 @@ dependencies:
     # kubexa.dev does not serve: that site answers an unknown path with its
     # own HTML, so the fetch was a 200 with text/html and every outbound email
     # drew a broken image. Same image, same templates otherwise.
-    version: "0.4.87"
+    version: "0.4.89"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2638,7 +2668,7 @@ dependencies:
     # 0.5.61.
     # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
     # runs the same binary as the apiserver. It pings no switch of its own.
-    version: "0.2.66"
+    version: "0.2.68"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3478,7 +3508,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.86"
+    version: "0.1.87"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
