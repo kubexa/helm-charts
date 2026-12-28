@@ -1647,7 +1647,23 @@ type: application
 # subchart, and tests/render.sh asserts they equal the apiserver's rendered
 # image for exactly that reason.
 #
-version: 0.8.56
+# 0.8.57 moves kubexa-app to 0.1.88, app image 0.2.86, and nothing else. No
+# backend image moves, no template changes, no new value and no new RBAC
+# permission.
+#
+# It is the release where the cluster screen's two left rails stop being two
+# different controls. Resources had a grouped, searchable rail of every type;
+# the object map had a flat eighty-row <select> of the same types and a list
+# of object links with no filter, so one object in a 200-object namespace was
+# found by pressing "load more" and reading. Both open the same rail now, and
+# the object list gains a name search, the status the backend already
+# summarises, namespace headings and a count.
+#
+# ORDER: none. Frontend-only against an unchanged API contract, so this chart
+# and the backend may move in any order, and an older app under this umbrella
+# simply keeps the two old rails.
+#
+version: 0.8.57
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3530,7 +3546,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.87"
+    version: "0.1.88"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
