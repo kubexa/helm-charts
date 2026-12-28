@@ -1663,7 +1663,12 @@ type: application
 # and the backend may move in any order, and an older app under this umbrella
 # simply keeps the two old rails.
 #
-version: 0.8.57
+# 0.8.58 moves kubexa-app to 0.1.89, app image 0.2.87, and nothing else. It
+# fixes the type rail 0.8.57 introduced: one long kind name, such as
+# ValidatingWebhookConfiguration, let the list slide sideways and cut the first
+# letter off every row. ORDER: none, frontend-only.
+#
+version: 0.8.58
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3546,7 +3551,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.88"
+    version: "0.1.89"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
