@@ -1689,7 +1689,22 @@ type: application
 # the form were cut off at the dialog's edge, and a panel's metric could show
 # its raw name. ORDER: none, frontend-only.
 #
-version: 0.8.60
+# 0.8.61 moves the backend charts to apiserver 0.4.92 and agentserver 0.2.71
+# (both image 0.5.81) and kubexa-app to 0.1.92, app image 0.2.90. The consumer
+# stays where it is.
+#
+# What the release carries: the cluster screens put problems first. Resource
+# statuses are coloured and can be filtered to problems, a pod shows the status
+# kubectl shows, the overview lists what needs attention, and alerts open the
+# matching logs and metrics.
+#
+# ORDER: none. No migration, no new config key, no new permission. A new app
+# against 0.5.80 works and shows a pod's phase.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.81 with the
+# rest; tests/render.sh asserts they equal the apiserver's rendered image.
+#
+version: 0.8.61
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2418,7 +2433,7 @@ dependencies:
     # kubexa.dev does not serve: that site answers an unknown path with its
     # own HTML, so the fetch was a 200 with text/html and every outbound email
     # drew a broken image. Same image, same templates otherwise.
-    version: "0.4.91"
+    version: "0.4.92"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2732,7 +2747,7 @@ dependencies:
     # 0.5.61.
     # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
     # runs the same binary as the apiserver. It pings no switch of its own.
-    version: "0.2.70"
+    version: "0.2.71"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3572,7 +3587,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.91"
+    version: "0.1.92"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
