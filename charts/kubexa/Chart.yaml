@@ -1704,7 +1704,15 @@ type: application
 # preflight, selftest and supportBundle image tags move to 0.5.81 with the
 # rest; tests/render.sh asserts they equal the apiserver's rendered image.
 #
-version: 0.8.61
+# 0.8.62 moves kubexa-app to 0.1.93, app image 0.2.91. Nothing else moves.
+#
+# What the release carries: the rest of the cluster usability review. The
+# object page shows vital signs and Kubernetes events, risky actions ask
+# first, clusters show their failed pods, and the light theme's primary colour
+# is darker, for contrast. Kubernetes events need the agent's query rules to
+# allow them. ORDER: none, frontend-only.
+#
+version: 0.8.62
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3587,7 +3595,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.92"
+    version: "0.1.93"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
