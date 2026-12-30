@@ -1712,7 +1712,13 @@ type: application
 # is darker, for contrast. Kubernetes events need the agent's query rules to
 # allow them. ORDER: none, frontend-only.
 #
-version: 0.8.62
+# 0.8.63 moves kubexa-app to 0.1.94, app image 0.2.92. Nothing else moves.
+#
+# What the release carries: resource types can be pinned to the top of the
+# rail, long names fit on a phone, and a failed alert delivery is marked.
+# ORDER: none, frontend-only.
+#
+version: 0.8.63
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -3595,7 +3601,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.93"
+    version: "0.1.94"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
