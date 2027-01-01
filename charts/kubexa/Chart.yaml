@@ -1739,7 +1739,20 @@ type: application
 # preflight, selftest and supportBundle image tags move to 0.5.82 with the
 # rest; tests/render.sh asserts they equal the apiserver's rendered image.
 #
-version: 0.8.65
+# 0.8.66 moves the backend charts to apiserver 0.4.94 and agentserver 0.2.73
+# (both image 0.5.83) and kubexa-app to 0.1.97, app image 0.2.95. The consumer
+# stays where it is.
+#
+# What the release carries: every screen outside a cluster is easier to use,
+# and alert notifications give readings in units with the cluster's label.
+#
+# ORDER: none. Either half runs against the other's previous version. No
+# migration, config key or permission.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.83 with the
+# rest; tests/render.sh asserts they equal the apiserver's rendered image.
+#
+version: 0.8.66
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2468,7 +2481,7 @@ dependencies:
     # kubexa.dev does not serve: that site answers an unknown path with its
     # own HTML, so the fetch was a 200 with text/html and every outbound email
     # drew a broken image. Same image, same templates otherwise.
-    version: "0.4.93"
+    version: "0.4.94"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2782,7 +2795,7 @@ dependencies:
     # 0.5.61.
     # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
     # runs the same binary as the apiserver. It pings no switch of its own.
-    version: "0.2.72"
+    version: "0.2.73"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3622,7 +3635,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.96"
+    version: "0.1.97"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
