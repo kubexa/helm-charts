@@ -2208,7 +2208,10 @@ backup:
   #
   #   docker buildx imagetools inspect ghcr.io/kubexa/kubexa-backup:0.2.2 \
   #     --format '{{ json .Image }}'
-  image: ghcr.io/kubexa/kubexa-backup:0.2.2
+  #
+  # 0.2.5 embeds app 0125 / users 0138, the schema backend 0.5.84 migrates to.
+  # An install that stays on 0.2.2 takes backups of it that do not restore.
+  image: ghcr.io/kubexa/kubexa-backup:0.2.5
   imagePullPolicy: IfNotPresent
   workDir:
     sizeLimit: 10Gi

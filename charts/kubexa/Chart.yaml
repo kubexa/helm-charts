@@ -1765,6 +1765,9 @@ type: application
 # permission, but the AI parts need apiserver.secrets.aiEncryptionKey, which
 # the chart never generates: without it they stay off.
 #
+# backup.image moves from 0.2.2 to 0.2.5, which can restore a database at users
+# 0138. An install that pins its own backup.image has to move it as well.
+#
 # preflight, selftest and supportBundle image tags move to 0.5.84 with the
 # rest; tests/render.sh asserts they equal the apiserver's rendered image.
 #
