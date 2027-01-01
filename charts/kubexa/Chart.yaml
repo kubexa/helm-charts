@@ -1752,7 +1752,23 @@ type: application
 # preflight, selftest and supportBundle image tags move to 0.5.83 with the
 # rest; tests/render.sh asserts they equal the apiserver's rendered image.
 #
-version: 0.8.66
+# 0.8.67 moves the backend charts to apiserver 0.4.95 and agentserver 0.2.74
+# (both image 0.5.84) and kubexa-app to 0.1.98, app image 0.2.96. The consumer
+# stays where it is.
+#
+# What the release carries: an AI section for provider keys and their use, a
+# suggested fix for a failing pod and for errors in the logs on the customer's
+# own AI key, and an Object Map that lights a Deployment's Pods.
+#
+# ORDER: backend first for the AI parts; the app runs against 0.5.83 without
+# them. RUNS A MIGRATION: 0138 creates ai_key_usage. No new config key or
+# permission, but the AI parts need apiserver.secrets.aiEncryptionKey, which
+# the chart never generates: without it they stay off.
+#
+# preflight, selftest and supportBundle image tags move to 0.5.84 with the
+# rest; tests/render.sh asserts they equal the apiserver's rendered image.
+#
+version: 0.8.67
 appVersion: "0.1.0"
 keywords:
   - kubexa
@@ -2481,7 +2497,7 @@ dependencies:
     # kubexa.dev does not serve: that site answers an unknown path with its
     # own HTML, so the fetch was a 200 with text/html and every outbound email
     # drew a broken image. Same image, same templates otherwise.
-    version: "0.4.94"
+    version: "0.4.95"
     repository: oci://ghcr.io/kubexa/charts
     condition: apiserver.enabled
   - name: nats
@@ -2795,7 +2811,7 @@ dependencies:
     # 0.5.61.
     # 0.2.66 changes no template; it moves appVersion to 0.5.77 so this process
     # runs the same binary as the apiserver. It pings no switch of its own.
-    version: "0.2.73"
+    version: "0.2.74"
     repository: oci://ghcr.io/kubexa/charts
     condition: agentserver.enabled
   - name: kubexa-consumer
@@ -3635,7 +3651,7 @@ dependencies:
     # screen was reported as missing storage. It also stops the wheel trapping
     # the page (only Ctrl/Cmd+wheel and a trackpad pinch zoom now), and stops
     # the console re-asking /ai/quota on an install with no platform AI key.
-    version: "0.1.97"
+    version: "0.1.98"
     repository: oci://ghcr.io/kubexa/charts
     condition: app.enabled
   # Both default-off via their condition, exactly like vmalert. A self-hosted
