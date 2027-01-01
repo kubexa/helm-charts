@@ -2208,7 +2208,10 @@ backup:
   #
   #   docker buildx imagetools inspect ghcr.io/kubexa/kubexa-backup:0.2.2 \
   #     --format '{{ json .Image }}'
-  image: ghcr.io/kubexa/kubexa-backup:0.2.2
+  #
+  # 0.2.5 embeds app 0125 / users 0138, the schema backend 0.5.84 migrates to.
+  # An install that stays on 0.2.2 takes backups of it that do not restore.
+  image: ghcr.io/kubexa/kubexa-backup:0.2.5
   imagePullPolicy: IfNotPresent
   workDir:
     sizeLimit: 10Gi
@@ -2291,7 +2294,7 @@ preflight:
     # not, which is what this value said until chart 0.8.21. Chart 0.8.22 moves
     # this to 0.5.64 with the apiserver pin; 0.5.63 stays the floor below which
     # the binary does not exist at all.
-    tag: "0.5.83"
+    tag: "0.5.84"
   # How long a probe volume may take to bind before the storage check calls it
   # a failure.
   pvcTimeoutSeconds: 60
@@ -2342,7 +2345,7 @@ supportBundle:
     # This value and the apiserver subchart's appVersion must still be bumped in
     # the SAME commit: the render assertion compares them to each other, so it
     # catches them diverging and stays silent when both lag.
-    tag: "0.5.83"
+    tag: "0.5.84"
     pullPolicy: IfNotPresent
   # activeDeadlineSeconds must stay comfortably ABOVE timeout, because this
   # deadline DELETES the pod -- and with it the bundle in its log. 600 against
@@ -2398,7 +2401,7 @@ selftest:
     # This value and the apiserver subchart's appVersion must still be bumped in
     # the SAME commit: the render assertion compares them to each other, so it
     # catches them diverging and stays silent when both lag.
-    tag: "0.5.83"
+    tag: "0.5.84"
     pullPolicy: IfNotPresent
   # The Job's own ceiling. The binary bounds the whole run with its --timeout;
   # this is the backstop if the process itself hangs.
